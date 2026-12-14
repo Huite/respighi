@@ -217,16 +217,15 @@ def merge_observations(surrogates):
     return observation_reference, columns
 
 
-def accumulate_heads(heads, weights, covered, grid) -> xr.DataArray:
-    head = np.zeros(covered.shape)
-    for h, w, f in zip(heads, weights, grid.flat_indices):
-        head[:, f] += np.where(w > 0.0, _stack(h, f.size), 0.0) * w
-    data = np.where(covered, head, np.nan).reshape(-1, *grid.shape)
+def accumulate_data(data, weights, covered, grid) -> xr.DataArray:
+    out = np.zeros(covered.shape)
+    for da, w, f in zip(data, weights, grid.flat_indices):
+        out[:, f] += np.where(w > 0.0, _stack(da, f.size), 0.0) * w
     return xr.DataArray(
-        data=data,
-        coords={"layer": heads[0]["layer"], "y": grid.y, "x": grid.x},
+        data=np.where(covered, out, np.nan).reshape(-1, *grid.shape),
+        coords={"layer": data[0]["layer"], "y": grid.y, "x": grid.x},
         dims=("layer", "y", "x"),
-        name="head_reference",
+        name=data[0].name,
     )
 
 
@@ -267,7 +266,7 @@ def merge_surrogates(
         [h.notnull().any("layer") for h in heads], grid, smooth
     )
     layer_weights, covered = compute_layer_weights(heads, blending_weights, grid)
-    head_reference = accumulate_heads(heads, layer_weights, covered, grid)
+    head_reference = accumulate_data(heads, layer_weights, covered, grid)
     observation_reference, columns = merge_observations(surrogates)
     W = accumulate_sensitivity(
         surrogates, layer_weights, columns, grid, observation_reference.size
@@ -281,3 +280,20 @@ def merge_surrogates(
             "weights_data": ("nnz", W.data),
         }
     )
+
+
+def merge_submodel_data(data: list[xr.DataArray], smooth: bool = False, atol=1e-6):
+    has_layer = "layer" in data[0].dims
+    if not has_layer:
+        data = [da.expand_dims("layer") for da in data]
+
+    grid = GlobalGrid.from_submodels(data, atol)
+    blending_weights = compute_blending_weights(
+        [da.notnull().any("layer") for da in data], grid, smooth
+    )
+    layer_weights, covered = compute_layer_weights(data, blending_weights, grid)
+    merged = accumulate_data(data, layer_weights, covered, grid)
+    if has_layer:
+        return merged
+    else:
+        return merged.squeeze("layer", drop=True)

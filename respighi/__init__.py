@@ -1,6 +1,7 @@
 __version__ = "0.0.1"
 
 from respighi.anisotropy import AnisotropicTransmissivity
+from respighi.composite_surrogate import merge_submodel_data
 from respighi.groundwaterflow import (
     Drainage,
     GroundwaterModel,
@@ -63,4 +64,5 @@ __all__ = (
     "PardisoSettings",
     "MumpsSettings",
     "ScipyLUSettings",
+    "merge_submodel_data",
 )
