@@ -628,7 +628,10 @@ class InverseProblem(NonlinearIteration):
             - ``weights``: observation-to-head mapping, with dimensions
                 ``(layer, y, x, observation)``.
         """
-        W = self.observation_mapping_matrix()
+        # Express weights in head-space, rather than d space.
+        # Assumes that uncertainties remain unchanged.
+        # TODO: Possibly write the scale for self-description of surrogate?
+        W = self.observation_mapping_matrix() * self.target.scale
         n_obs = len(self.target.d)
         head_shape = self.gwf.shape
         return xr.Dataset(
@@ -636,7 +639,7 @@ class InverseProblem(NonlinearIteration):
                 "head_reference": self.head,
                 "observation_reference": (
                     "observation",
-                    np.asarray(self.target.d).copy(),
+                    self.target.observed.copy(),
                 ),
                 "weights": (
                     ("layer", "y", "x", "observation"),
