@@ -121,6 +121,7 @@ class InverseProblem(NonlinearIteration):
         self.K, self.Pt, self.matrix_type = self._build_matrix(regularization)
         self.rhs = self._build_rhs_vector()
         self.x = np.zeros_like(self.rhs, dtype=float)
+        np.copyto(dst=self.x[: self.n], src=self.gwf._head)
         self._flow_residual = np.empty(self.n, dtype=float)
 
         # Extract diagonal indices for efficient updates and overwrite the
