@@ -112,7 +112,7 @@ class LinearInterpolationSurrogate:
 
     @staticmethod
     def merge_surrogates(
-        surrogates: list[xr.Datasets], smooth: bool = False, atol: float = 1e-6
+        surrogates: list[xr.Dataset], smooth: bool = True, atol: float = 1e-6
     ) -> xr.Dataset:
         from respighi.composite_surrogate import merge_surrogates
 
