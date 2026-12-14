@@ -477,8 +477,9 @@ class GroundwaterModel(NonlinearIteration):
 
         if isinstance(template, xr.DataArray):
             coords = dict(template.coords)
-            if "layer" not in coords:
-                coords["layer"] = np.array([0])  # TODO(?): 0 or 1-based indexing
+            layer = coords.get("layer")
+            if layer is None or np.ndim(layer) == 0:
+                coords["layer"] = np.arange(nlayer)
             self._coords = coords
         else:
             dx = np.sqrt(area)
