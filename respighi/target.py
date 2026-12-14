@@ -292,7 +292,7 @@ class GridSampling(FittingTarget):
     ):
         head = _promote(head, dims=("y", "x"))
 
-        n_head = head.size
+        n_head = head.isel(time=0).size
         n_cell = groundwatermodel.layer_n
         if n_head != n_cell:
             raise ValueError(
@@ -375,7 +375,7 @@ class ModelTarget(FittingTarget):
         sigma=None,
     ):
         head = _promote(head, dims=("y", "x"))
-        active = groundwatermodel.active
+        active = groundwatermodel.active_first_layer
         grid = groundwatermodel.grid
 
         # Dummy source data for the regridder API; only the weights are used.
