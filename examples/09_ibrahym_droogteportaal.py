@@ -52,7 +52,7 @@ tiledrain_ds = slice_dataset(
     xr.open_dataset("../case/ibrahym/ibrahym-tiledrainage-100m.nc")
 )
 subsoil = slice_dataset(xr.open_dataset("../case/ibrahym/ibrahym-subsoil-100m.nc"))
-hfb_gdf = gpd.read_file("../case/ibrahym/hfb-12.gpkg")
+hfb_gdf = gpd.read_file("../case/ibrahym/hfb-12.gpkg").cx[XMIN:XMAX, YMIN:YMAX]
 
 # Select the winter data
 river_ds = river_ds.isel(time=0)
@@ -67,7 +67,6 @@ transmissivity = xr.full_like(subsoil["kh"].isel(layer=0, drop=True), 10_000.0)
 # Do a basic test run to check the model data.
 # Initialize the relevant boundary condition classes, initialize the
 # groundwater model, formulate, then solve.
-
 
 WIDTH = 0.01
 
@@ -86,12 +85,16 @@ recharge = rsp.Recharge(
     rate=xr.full_like(transmissivity, 0.001).to_numpy(),
 )
 
-hfb = rsp.HorizontalFlowBarrier.from_geodataframe(
-    layer=0,
-    barriers=hfb_gdf,
-    template=transmissivity,
-    max_snap_distance=10.0,
-)
+hfbs = []
+if not hfb_gdf.empty:
+    hfbs.append(
+        rsp.HorizontalFlowBarrier.from_geodataframe(
+            layer=0,
+            barriers=hfb_gdf,
+            template=transmissivity,
+            max_snap_distance=10.0,
+        )
+    )
 
 gwf = rsp.GroundwaterModel(
     area=100.0 * 100.0,
@@ -99,7 +102,7 @@ gwf = rsp.GroundwaterModel(
     recharge=recharge,
     head_boundaries=[river, large_river, drain, tiledrain, overlandflow],
     transmissivity=transmissivity,
-    horizontal_flow_barriers=[hfb],
+    horizontal_flow_barriers=hfbs,
 )
 gwf.nonlinear_solve()
 gwf.head.isel(layer=0).plot.contour(levels=30)
