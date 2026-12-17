@@ -201,7 +201,7 @@ class InverseProblem(NonlinearIteration):
         rows = np.flatnonzero(self.active_first_layer)
         Q = sparse.coo_matrix(
             (
-                np.full(rows.size, self.gwf.area),
+                self.gwf.recharge.area,
                 (rows, rows),
             ),
             shape=(self.n, self.layer_n),

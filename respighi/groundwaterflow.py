@@ -72,15 +72,6 @@ class Boundary(abc.ABC):
     def from_dataset(cls, dataset):
         """Construct from an xarray Dataset of boundary parameters."""
 
-    def bind_grid(self, area: float) -> None:
-        """
-        Receive grid geometry from the model at construction.
-
-        Default is a no-op; boundaries whose contribution scales with cell
-        area override this.
-        """
-        return
-
     def advance(self, time_index: int) -> None:
         """Move to the given time step. Default is a no-op."""
         return
@@ -98,16 +89,24 @@ class Recharge(Boundary):
     """
 
     rate: FloatArray
-    area: float | None
+    area: FloatArray | None
     _rhs: FloatArray
 
     def __init__(self, rate, area=None):
         self.rate = rate.ravel()
-        self.area = area
+        if area is not None:
+            self.area = np.broadcast_to(area, shape=self.rate.shape)
+        else:
+            self.area = None
         self._rhs = np.empty_like(self.rate)
 
     def bind_grid(self, area: float) -> None:
-        self.area = area
+        if self.area is None:
+            self.area = np.broadcast_to(area, shape=self.rate.shape)
+        else:
+            if (self.area > area).any():
+                raise ValueError("Recharge area exceeds cell area.")
+        return
 
     def formulate(self, hcof, rhs, head):
         if self.area is None:
@@ -532,8 +531,6 @@ class GroundwaterModel(NonlinearIteration):
 
         # Boundaries that scale with cell area need it before first formulation.
         self.recharge.bind_grid(area)
-        for boundary in self.head_boundaries:
-            boundary.bind_grid(area)
 
         # Matrix assembly. The orientation convention fixes the sign of the
         # cross-derivative terms; square cells make the cell size cancel.
